@@ -1,48 +1,88 @@
 <div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/brand/banner-night.svg">
-  <img alt="Astrotop: Rust system dashboard. Live CPU/mem/network collection works; the predictive forecasting module is still a stub." src=".github/brand/banner-paper.svg" width="100%">
-</picture>
-<br><br>
-<a href="#what-its-meant-to-be"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/brand/tab-what-its-meant-to-be-night.svg"><img alt="what it's meant to be" src=".github/brand/tab-what-its-meant-to-be-paper.svg"></picture></a>
-<a href="#status"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/brand/tab-status-night.svg"><img alt="status" src=".github/brand/tab-status-paper.svg"></picture></a>
+
+<h1>Astrotop</h1>
+
+<p><strong>A system monitor that forecasts load as well as reporting it.</strong></p>
+
+<p>
+  <img alt="Rust: stable" src="https://img.shields.io/badge/Rust-stable-000000?style=flat-square&logo=rust&logoColor=white">
+  <a href="LICENSE"><img alt="license: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-D22128?style=flat-square&logo=apache&logoColor=white"></a>
+  <img alt="status: prototype" src="https://img.shields.io/badge/status-prototype-orange?style=flat-square">
+</p>
+
+<p>
+  <a href="#why">Why</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#status">Status</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
+
 </div>
 
-<p>
-<a name="what-its-meant-to-be"></a>
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/brand/section-what-its-meant-to-be-night.svg"><img alt="what it's meant to be" src=".github/brand/section-what-its-meant-to-be-paper.svg" width="100%"></picture>
-</p>
+Astrotop is a system monitor written in Rust. Tools like `top` and `btop` tell you what your
+machine is doing *now*. Astrotop aims to also tell you what it will be doing *in five
+minutes*, by forecasting CPU and memory load from recent history.
 
-A system dashboard with *predictive* load forecasting — not just "CPU is at 40% now" but "CPU will be at 70% in five minutes."
+## Why
 
-<p>
-<a name="status"></a>
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/brand/section-status-night.svg"><img alt="status" src=".github/brand/section-status-paper.svg" width="100%"></picture>
-</p>
+Most resource problems are trends, not spikes. Memory creeps up until something swaps; a build
+or a backup slowly saturates the CPU. A monitor that shows only the current value leaves you
+to spot the trend yourself. Forecasting turns "memory is at 78%" into "memory will hit 95% in
+four minutes", which is something you can act on.
 
-| Module | Today | Planned |
-|--------|-------|---------|
-| `backend::collector` | ✅ Real — pulls live CPU %, memory %, and network in/out via the `sysinfo` crate | — |
-| `backend::predict::forecast()` | ⚠️ Stub — always returns `0.0` for both CPU and memory | Actual time-series forecasting from snapshot history |
-| `backend::analytics::emit()` | ✅ Real — prints a formatted snapshot + forecast line | Structured output / dashboard UI |
+## How it works
 
-> [!NOTE]
-> The system-stats collection genuinely works today. The "predictive analytics" half of the name doesn't exist yet — `forecast()` is a hardcoded no-op.
-
-```sh
-git clone https://github.com/NoamFav/Astrotop && cd Astrotop
-cargo run
+```mermaid
+flowchart LR
+    OS[("OS counters<br/>via sysinfo")] --> C["collector<br/>CPU %, memory %,<br/>network in / out"]
+    C --> H[("snapshot history")]
+    H --> P["predict<br/>forecast CPU and memory"]
+    C --> E["analytics<br/>render snapshot + forecast"]
+    P --> E
+    E --> OUT(["terminal"])
 ```
 
-<div align="center">
-Made with ♥ by <a href="https://github.com/NoamFav">NoamFav</a>
-</div>
+| Module | Role | Status |
+| --- | --- | --- |
+| `backend::collector` | Reads CPU usage, memory usage and cumulative network bytes with the [`sysinfo`](https://crates.io/crates/sysinfo) crate | Working |
+| `backend::predict` | Turns a history of snapshots into a forecast | Stub: always returns `0.0` |
+| `backend::analytics` | Prints the snapshot and the forecast | Working |
 
-<br>
+## Usage
 
-<a href="https://nf-software.com">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/brand/footer-night.svg">
-  <img alt="NF Software" src=".github/brand/footer-paper.svg" width="100%">
-</picture>
-</a>
+Requires a stable Rust toolchain ([rustup](https://rustup.rs)).
+
+```bash
+git clone https://github.com/NoamFav/Astrotop.git
+cd Astrotop
+cargo run --release
+```
+
+Today it takes one snapshot, prints it and exits:
+
+```text
+[SysDash-Ultra] CPU: 12.2%, MEM: 43.5%, net_in: 6439499776, net_out: 4044904448, future CPU: 0.0%, future MEM: 0.0%
+```
+
+`net_in` and `net_out` are total bytes since boot, summed over all interfaces.
+
+## Status
+
+Astrotop is an early prototype. Collection works. Forecasting and the interactive view do
+not exist yet, and the output still uses the project's working name, *SysDash-Ultra*.
+
+## Roadmap
+
+1. **Sampling loop.** Take a snapshot every second and keep a rolling window of history.
+2. **Rates.** Turn cumulative network counters into bytes per second.
+3. **Forecasting.** Start with an exponentially weighted moving average and a linear trend
+   (Holt's method), which are cheap, explainable and good at "where is this heading".
+4. **Terminal UI.** Live graphs with the forecast drawn ahead of the current value, built
+   with [ratatui](https://ratatui.rs).
+5. **Alerts.** Warn when a forecast crosses a threshold before the real value does.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for copyright
+and attribution notices.
